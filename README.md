@@ -1,0 +1,39 @@
+# Krea 2 Anime ComfyUI (Google Colab)
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/labmem-yifan/krea2-anime-colab/blob/main/Krea2_Anime_ComfyUI_Colab.ipynb)
+
+基于 **Krea 2（RAW / Turbo + Qwen3-VL-4B + qwen_image_vae）** 的 **Google Colab · ComfyUI** 二次元出图一键环境，自动适配 **L4 24GB（FP8 Scaled）** 与 **A100 40GB/80GB（BF16）**，并支持将大模型与成图持久化缓存到 Google Drive。
+
+## 核心画风与工作流
+
+1. **文生图 · 电影级高光影二次元壁纸**
+   - `01_t2i_cinematic_anime_raw_turbo_hybrid.json`（推荐日常主力）：`Krea 2 RAW` + `krea2_turbo_lora_rank_64_bf16` 混合采样（14 steps / CFG 2.2），兼顾光学逆光冷暖反差、负向词抗塑料感与出图速度。
+   - `01b_t2i_cinematic_anime_raw_to_turbo_2stage.json`（双阶段进阶）：RAW 构图光学打光 → Turbo 6 步（`denoise=0.30`）细节抛光。
+2. **图生图 · 真人舞台照转暗黑二次元**
+   - `02_i2i_stage_photo_to_dark_anime_krea2edit.json`（推荐主力）：基于 `comfyui-krea2edit` V2 + `krea2_general_edit_v2.safetensors` + `neon-midnight-anime-comfy.safetensors`，保留原图构图、姿势、乐器、灯光与神态辨识度。
+   - `02b_i2i_stage_photo_native_fallback.json`（零自定义节点备选）：纯原生 `VAEEncode` + `KSampler` 图生图方案。
+
+## 仓库文件结构
+
+| 文件 | 说明 |
+| :--- | :--- |
+| `Krea2_Anime_ComfyUI_Colab.ipynb` | 一键 Colab 笔记本（表单点选即可运行，内嵌全部 4 套定制工作流） |
+| `launch_krea2_colab.py` | 独立 Python 启动脚本（支持 CLI 参数与本地/云端复用） |
+| `workflows/01_t2i_cinematic_anime_raw_turbo_hybrid.json` | 目标一主力：RAW + Turbo LoRA 混合采样电影级壁纸工作流 |
+| `workflows/01b_t2i_cinematic_anime_raw_to_turbo_2stage.json` | 目标一进阶：RAW → Turbo 双阶段工作流 |
+| `workflows/02_i2i_stage_photo_to_dark_anime_krea2edit.json` | 目标二主力：Krea2Edit V2 真人舞台照转暗黑二次元工作流 |
+| `workflows/02b_i2i_stage_photo_native_fallback.json` | 目标二备选：纯原生 ComfyUI 图生图工作流 |
+
+## Colab 快速上手（4 步）
+
+1. 点击顶部 **Open In Colab** 徽章直接打开笔记本。
+2. 菜单栏选择 **代码执行程序 → 更改运行时类型 → L4 GPU**（最省 Compute Units）。
+3. 从上到下依次运行第 `0` ~ `5` 格（第 0 格授权 Google Drive；首次第 3 格会把模型缓存到 `MyDrive/ComfyUI_Krea2_Cache/`，后续启动自动跳过下载）。
+4. 点开第 5 格输出的 `https://*.trycloudflare.com` 公网链接，在左侧 **Workflows** 中打开 `01` 或 `02` 工作流即可出图。成图自动同步到 `MyDrive/ComfyUI_Krea2_Cache/output/`。
+
+## 显卡与精度建议
+
+- **L4 24GB（Ada Lovelace，推荐首选）**：保持 `PRECISION_MODE = "auto"`，自动选用 `fp8_scaled`（`krea2_raw_fp8_scaled` ~13.1 GB + `qwen3vl_4b_fp8_scaled` ~5.24 GB + `qwen_image_vae` ~0.3 GB），默认动态卸载策略稳定运行。
+- **A100 40GB / 80GB（Ampere）**：`auto` 自动切换 `bf16` 无损精度；也可手动选择 `int8_convrot` 节省显存与 Drive 空间。
+
+> 不用时记得在 Colab 菜单选择 **断开连接并删除运行时**，避免持续消耗 Compute Units。

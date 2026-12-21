@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Jupyter / Colab
+.ipynb_checkpoints/
+
+# Model weights & large generated files
+*.safetensors
+*.ckpt
+*.pt
+*.bin
+*.gguf
+models/
+input/
+output/
+
+# Secrets & OS metadata
+.env
+.DS_Store
+Thumbs.db
