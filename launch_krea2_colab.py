@@ -372,6 +372,7 @@ def launch_comfyui_and_tunnel(comfy_dir: Path, port: int = 8188, tunnel_mode: st
         "--listen", "0.0.0.0",
         "--port", str(port),
         "--preview-method", "auto",
+        "--enable-cors-header", "*",
     ]
     print("[START] Launching ComfyUI (default smart VRAM offload for Qwen3-VL-4B) ...", flush=True)
     comfy_proc = subprocess.Popen(
@@ -415,7 +416,7 @@ def launch_comfyui_and_tunnel(comfy_dir: Path, port: int = 8188, tunnel_mode: st
                     announced = True
                     print("\n" + "=" * 72, flush=True)
                     print(f"ComfyUI Web UI 公网访问地址: {m.group(0)}", flush=True)
-                    print("首次打开可在 Workflow -> Open 中加载已预置的 01 / 02 二次元工作流 JSON。", flush=True)
+                    print("首次打开可在 Workflow -> Open 中加载已预置的 01 / 02 / 03 工作流 JSON。", flush=True)
                     print("=" * 72 + "\n", flush=True)
         threading.Thread(target=stream_tunnel, daemon=True).start()
     elif tunnel_mode == "localtunnel":

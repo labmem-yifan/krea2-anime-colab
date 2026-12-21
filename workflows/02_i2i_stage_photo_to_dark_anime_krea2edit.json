@@ -333,8 +333,8 @@
         1.15,
         1.0,
         "fit",
-        "aligned",
-        "aligned"
+        "aligned (trained)",
+        "aligned (trained)"
       ]
     },
     {
@@ -569,7 +569,7 @@
         "text": ""
       },
       "widgets_values": [
-        "• 【原位重绘舞台照】默认使用 krea2_general_edit_v2.safetensors + ref_position=aligned，能锁定原图构图、姿势、乐器和灯光位置。\n• 【想换姿势/换场景但锁脸】请把 LoRA 换成 krea2_identity_edit_v2.safetensors。\n• 【ref_boost 调节】默认 1.15。想更忠实原照乐器与神态可提至 1.25~1.5；想更二次元夸张张力可降至 0.90~1.05 并提高 neon-midnight-anime 权重。\n• 【尺寸匹配】请将 EmptyLatentImage 和 ModelSamplingFlux 设为与原照相近的长宽比（64的倍数，如横图 1344x896、1536x864，竖图 896x1344）。\n• 【版本说明】Colab 启动时也会自动复制 comfyui-krea2edit 官方 workflows/krea2_identity_edit.json；若上游更新了节点参数，可参考官方模板对比。"
+        "• 【原位重绘舞台照】默认使用 krea2_general_edit_v2.safetensors + ref_position=aligned (trained)，能锁定原图构图、姿势、乐器和灯光位置。\n• 【想换姿势/换场景但锁脸】请把 LoRA 换成 krea2_identity_edit_v2.safetensors。\n• 【ref_boost 调节】默认 1.15。想更忠实原照乐器与神态可提至 1.25~1.5；想更二次元夸张张力可降至 0.90~1.05 并提高 neon-midnight-anime 权重。\n• 【尺寸匹配】请将 EmptyLatentImage 和 ModelSamplingFlux 设为与原照相近的长宽比（64的倍数，如横图 1344x896、1536x864，竖图 896x1344）。\n• 【版本说明】Colab 启动时也会自动复制 comfyui-krea2edit 官方 workflows/krea2_identity_edit.json；若上游更新了节点参数，可参考官方模板对比。"
       ],
       "color": "#432",
       "bgcolor": "#653"

@@ -1,0 +1,610 @@
+{
+  "last_node_id": 17,
+  "last_link_id": 22,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "LoadImage",
+      "pos": [40, 420],
+      "size": [340, 326],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [9, 12, 14],
+          "slot_index": 0
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": null,
+          "slot_index": 1
+        }
+      ],
+      "title": "Upload Photo (Portrait / Stage)",
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "widgets_values": [
+        "stage_photo.png",
+        "image"
+      ]
+    },
+    {
+      "id": 2,
+      "type": "VAELoader",
+      "pos": [40, 290],
+      "size": [340, 58],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "VAE",
+          "type": "VAE",
+          "links": [10, 11, 21],
+          "slot_index": 0
+        }
+      ],
+      "title": "Qwen Image VAE (16ch)",
+      "properties": {
+        "Node name for S&R": "VAELoader"
+      },
+      "widgets_values": [
+        "qwen_image_vae.safetensors"
+      ]
+    },
+    {
+      "id": 3,
+      "type": "VAEEncode",
+      "pos": [420, 430],
+      "size": [210, 46],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pixels",
+          "type": "IMAGE",
+          "link": 9
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 10
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [8],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAEEncode"
+      }
+    },
+    {
+      "id": 4,
+      "type": "UNETLoader",
+      "pos": [40, 40],
+      "size": [340, 82],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [1],
+          "slot_index": 0
+        }
+      ],
+      "title": "Krea 2 RAW Diffusion Model (FP8 Scaled)",
+      "properties": {
+        "Node name for S&R": "UNETLoader"
+      },
+      "widgets_values": [
+        "krea2_raw_fp8_scaled.safetensors",
+        "default"
+      ]
+    },
+    {
+      "id": 5,
+      "type": "CLIPLoader",
+      "pos": [40, 150],
+      "size": [340, 106],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": [13, 15],
+          "slot_index": 0
+        }
+      ],
+      "title": "Qwen3-VL-4B Text Encoder (krea2)",
+      "properties": {
+        "Node name for S&R": "CLIPLoader"
+      },
+      "widgets_values": [
+        "qwen3vl_4b_fp8_scaled.safetensors",
+        "krea2",
+        "default"
+      ]
+    },
+    {
+      "id": 6,
+      "type": "LoraLoaderModelOnly",
+      "pos": [420, 40],
+      "size": [350, 82],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [2],
+          "slot_index": 0
+        }
+      ],
+      "title": "Krea2 General Edit V2 LoRA (Swap to Identity V2 for New Pose)",
+      "properties": {
+        "Node name for S&R": "LoraLoaderModelOnly"
+      },
+      "widgets_values": [
+        "krea2_general_edit_v2.safetensors",
+        1.0
+      ]
+    },
+    {
+      "id": 7,
+      "type": "LoraLoaderModelOnly",
+      "pos": [420, 160],
+      "size": [350, 82],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [3],
+          "slot_index": 0
+        }
+      ],
+      "title": "Cyberpunk Anime LoRA (0.45 Anime / Ctrl+B for Film Realism)",
+      "properties": {
+        "Node name for S&R": "LoraLoaderModelOnly"
+      },
+      "widgets_values": [
+        "neon-midnight-anime-comfy.safetensors",
+        0.45
+      ]
+    },
+    {
+      "id": 8,
+      "type": "LoraLoaderModelOnly",
+      "pos": [420, 280],
+      "size": [350, 82],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 3
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [4],
+          "slot_index": 0
+        }
+      ],
+      "title": "Turbo LoRA (Optional Speedup 0.55)",
+      "properties": {
+        "Node name for S&R": "LoraLoaderModelOnly"
+      },
+      "widgets_values": [
+        "krea2_turbo_lora_rank_64_bf16.safetensors",
+        0.55
+      ]
+    },
+    {
+      "id": 9,
+      "type": "EmptyLatentImage",
+      "pos": [420, 520],
+      "size": [260, 106],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [16, 19],
+          "slot_index": 0
+        }
+      ],
+      "title": "Target Size (9:16 Portrait 832x1472 / Landscape 1344x896)",
+      "properties": {
+        "Node name for S&R": "EmptyLatentImage"
+      },
+      "widgets_values": [
+        832,
+        1472,
+        1
+      ]
+    },
+    {
+      "id": 10,
+      "type": "Krea2EditModelPatch",
+      "pos": [820, 40],
+      "size": [350, 340],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 4
+        },
+        {
+          "name": "source_latent",
+          "type": "LATENT",
+          "link": 8
+        },
+        {
+          "name": "source_latent_b",
+          "type": "LATENT",
+          "link": null
+        },
+        {
+          "name": "ref_boost_mask",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "source_image",
+          "type": "IMAGE",
+          "link": 12
+        },
+        {
+          "name": "source_image_b",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 11
+        },
+        {
+          "name": "target_latent",
+          "type": "LATENT",
+          "link": 16
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [5],
+          "slot_index": 0
+        }
+      ],
+      "title": "Krea2 Edit (source patch)",
+      "properties": {
+        "Node name for S&R": "Krea2EditModelPatch"
+      },
+      "widgets_values": [
+        1.0,
+        1.0,
+        "fit",
+        "aligned (trained)",
+        "aligned (trained)"
+      ]
+    },
+    {
+      "id": 11,
+      "type": "ModelSamplingFlux",
+      "pos": [1220, 40],
+      "size": [290, 130],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 5
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [6],
+          "slot_index": 0
+        }
+      ],
+      "title": "RAW Dynamic Shift",
+      "properties": {
+        "Node name for S&R": "ModelSamplingFlux"
+      },
+      "widgets_values": [
+        1.15,
+        0.5,
+        832,
+        1472
+      ]
+    },
+    {
+      "id": 12,
+      "type": "Krea2EditGroundedEncode",
+      "pos": [820, 430],
+      "size": [430, 210],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 13
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 14
+        },
+        {
+          "name": "image_b",
+          "type": "IMAGE",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [17],
+          "slot_index": 0
+        }
+      ],
+      "title": "Grounded Positive Instruction (Cyberpunk Neo-Tokyo)",
+      "properties": {
+        "Node name for S&R": "Krea2EditGroundedEncode"
+      },
+      "widgets_values": [
+        "theatrical cyberpunk anime movie key visual, Edgerunners and Ghost in the Shell inspired high-contrast cybernetic aesthetic, crisp razor-sharp ink lineart blended with cinematic optical photography lighting. Transform this photograph into a breathtaking futuristic cyberpunk night portrait while preserving the subject's exact facial likeness, charismatic sharp-edged gaze, hairstyle, and hand pose. Keep her skin clean, naturally fair and luminous under a crisp cool-white directional key light so her face stays sharp and clear. Reimagine her clothing with sleek high-detail dark cyber-techwear accents, subtle glowing micro-LED seam lines, holographic translucent trim, and metallic tactical hardware while echoing her original silhouette. Completely replace the background with a rain-slicked futuristic Neo-Tokyo cyberpunk megacity alley at night: towering glowing holographic billboards, out-of-focus bokeh neon signs in electric cyan, hot magenta, and warm amber, drifting steam vents, falling rain streaks, and wet chrome reflections. Dramatic split dual-tone rim backlighting (vivid electric cyan on one edge, hot neon crimson-magenta on the opposite edge), subtle anamorphic lens flare, sharp specular highlights on hair strands and wet surfaces, rich cinematic depth of field, clean bottom edge with no watermark or text."
+      ],
+      "color": "#232",
+      "bgcolor": "#353"
+    },
+    {
+      "id": 13,
+      "type": "CLIPTextEncode",
+      "pos": [820, 680],
+      "size": [430, 120],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 15
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [18],
+          "slot_index": 0
+        }
+      ],
+      "title": "Negative Prompt (Anti-Blue-Face & Anti-Plastic)",
+      "properties": {
+        "Node name for S&R": "CLIPTextEncode"
+      },
+      "widgets_values": [
+        "monochrome blue face, dark blue skin tint, glowing zombie eyes, horror vampire lighting, flat even lighting, soft pastel pink filter, cheap plastic AI skin, waxy 3d cgi render, blurry lineart, distorted hands, extra fingers, mutated face, original plain indoor wall background, watermark, text, logo, signature"
+      ],
+      "color": "#322",
+      "bgcolor": "#533"
+    },
+    {
+      "id": 14,
+      "type": "KSampler",
+      "pos": [1290, 220],
+      "size": [320, 262],
+      "flags": {},
+      "order": 13,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 6
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 17
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 18
+        },
+        {
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 19
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [20],
+          "slot_index": 0
+        }
+      ],
+      "title": "KSampler (Cyberpunk Edit: 16 steps / CFG 2.6)",
+      "properties": {
+        "Node name for S&R": "KSampler"
+      },
+      "widgets_values": [
+        42,
+        "randomize",
+        16,
+        2.6,
+        "euler",
+        "simple",
+        1.0
+      ]
+    },
+    {
+      "id": 15,
+      "type": "VAEDecode",
+      "pos": [1650, 220],
+      "size": [210, 46],
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 20
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 21
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [22],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAEDecode"
+      }
+    },
+    {
+      "id": 16,
+      "type": "SaveImage",
+      "pos": [1650, 320],
+      "size": [360, 340],
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 22
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "SaveImage"
+      },
+      "widgets_values": [
+        "Krea2_Cyberpunk_Edit"
+      ]
+    },
+    {
+      "id": 17,
+      "type": "Note",
+      "pos": [1290, 520],
+      "size": [340, 280],
+      "flags": {},
+      "order": 16,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "赛博朋克模式切换说明",
+      "properties": {
+        "text": ""
+      },
+      "widgets_values": [
+        "• 【默认模式 · 赛博二次元高锋芒】neon-midnight-anime 权重 0.45，冷白干净肤色 + 青/品红双色霓虹逆光，避免蓝色死光糊脸。\n• 【电影级写实赛博大片】选中 Cyberpunk Anime LoRA 按 Ctrl+B 屏蔽，保留真人高颜值活人感，只换赛博雨夜光影和服装质感（可将绿框开头的 anime 改为 cinematic live-action）。\n• 【跨世界观换姿势大片】把 Krea2 General Edit V2 换成 krea2_identity_edit_v2.safetensors，并把 ref_position 改为 beside (right of target)。\n• 【比例匹配】竖图默认 832x1472；横图请同步把 Target Size 和 RAW Dynamic Shift 改为 1344x896 或 1536x864。"
+      ],
+      "color": "#432",
+      "bgcolor": "#653"
+    }
+  ],
+  "links": [
+    [1, 4, 0, 6, 0, "MODEL"],
+    [2, 6, 0, 7, 0, "MODEL"],
+    [3, 7, 0, 8, 0, "MODEL"],
+    [4, 8, 0, 10, 0, "MODEL"],
+    [5, 10, 0, 11, 0, "MODEL"],
+    [6, 11, 0, 14, 0, "MODEL"],
+    [8, 3, 0, 10, 1, "LATENT"],
+    [9, 1, 0, 3, 0, "IMAGE"],
+    [10, 2, 0, 3, 1, "VAE"],
+    [11, 2, 0, 10, 6, "VAE"],
+    [12, 1, 0, 10, 4, "IMAGE"],
+    [13, 5, 0, 12, 0, "CLIP"],
+    [14, 1, 0, 12, 1, "IMAGE"],
+    [15, 5, 0, 13, 0, "CLIP"],
+    [16, 9, 0, 10, 7, "LATENT"],
+    [17, 12, 0, 14, 1, "CONDITIONING"],
+    [18, 13, 0, 14, 2, "CONDITIONING"],
+    [19, 9, 0, 14, 3, "LATENT"],
+    [20, 14, 0, 15, 0, "LATENT"],
+    [21, 2, 0, 15, 1, "VAE"],
+    [22, 15, 0, 16, 0, "IMAGE"]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.72,
+      "offset": [30, 20]
+    }
+  },
+  "version": 0.4
+}

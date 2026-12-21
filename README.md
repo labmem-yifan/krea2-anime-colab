@@ -12,6 +12,8 @@
 2. **图生图 · 真人舞台照转暗黑二次元**
    - `02_i2i_stage_photo_to_dark_anime_krea2edit.json`（推荐主力）：基于 `comfyui-krea2edit` V2 + `krea2_general_edit_v2.safetensors` + `neon-midnight-anime-comfy.safetensors`，保留原图构图、姿势、乐器、灯光与神态辨识度。
    - `02b_i2i_stage_photo_native_fallback.json`（零自定义节点备选）：纯原生 `VAEEncode` + `KSampler` 图生图方案。
+3. **图生图 · 赛博朋克霓虹大片**
+   - `03_i2i_photo_to_cyberpunk_krea2edit.json`：基于 `comfyui-krea2edit` V2，默认赛博二次元高锋芒（`neon-midnight` `0.45`，冷白通透肤色 + 青/品红双色霓虹逆光）；屏蔽画风 LoRA（`Ctrl+B`）即可切换电影写实赛博大片。
 
 ## 仓库文件结构
 
@@ -23,6 +25,7 @@
 | `workflows/01b_t2i_cinematic_anime_raw_to_turbo_2stage.json` | 目标一进阶：RAW → Turbo 双阶段工作流 |
 | `workflows/02_i2i_stage_photo_to_dark_anime_krea2edit.json` | 目标二主力：Krea2Edit V2 真人舞台照转暗黑二次元工作流 |
 | `workflows/02b_i2i_stage_photo_native_fallback.json` | 目标二备选：纯原生 ComfyUI 图生图工作流 |
+| `workflows/03_i2i_photo_to_cyberpunk_krea2edit.json` | 目标三：Krea2Edit V2 赛博朋克霓虹大片工作流（支持二次元/写实双模式） |
 
 ## Colab 快速上手（4 步）
 
