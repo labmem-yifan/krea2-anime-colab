@@ -365,7 +365,7 @@ def wait_for_port(port: int, timeout: int = 180) -> bool:
     return False
 
 
-def launch_comfyui_and_tunnel(comfy_dir: Path, port: int = 8188, tunnel_mode: str = "cloudflared") -> None:
+def launch_comfyui_and_tunnel(comfy_dir: Path, port: int = 8188, tunnel_mode: str = "auto_multi") -> None:
     comfy_cmd = [
         sys.executable,
         "main.py",
@@ -396,52 +396,114 @@ def launch_comfyui_and_tunnel(comfy_dir: Path, port: int = 8188, tunnel_mode: st
         comfy_proc.terminate()
         sys.exit(1)
 
-    tunnel_proc: Optional[subprocess.Popen] = None
-    if tunnel_mode == "cloudflared":
+    tunnel_procs: List[subprocess.Popen] = []
+
+    if tunnel_mode in ("auto_multi", "colab_proxy"):
+        try:
+            from google.colab import output as colab_output  # type: ignore
+
+            proxy_url = colab_output.eval_js(f"google.colab.kernel.proxyPort({port})")
+            print("\n" + "=" * 72, flush=True)
+            print(f"[通道1 · Colab 原生直连] {proxy_url}", flush=True)
+            colab_output.serve_kernel_port_as_window(port, anchor_text="点击打开 ComfyUI（通道1 · Colab 原生直连）")
+            print("=" * 72 + "\n", flush=True)
+        except Exception as exc:
+            print(f"[WARN] Colab 原生直连不可用（非 Colab 环境或被拦截）: {exc}", flush=True)
+
+    if tunnel_mode in ("auto_multi", "cloudflared"):
         cf_bin = install_cloudflared()
-        tunnel_proc = subprocess.Popen(
-            [cf_bin, "tunnel", "--url", f"http://127.0.0.1:{port}"],
+        cf_proc = subprocess.Popen(
+            [cf_bin, "tunnel", "--protocol", "http2", "--url", f"http://127.0.0.1:{port}"],
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
             bufsize=1,
         )
+        tunnel_procs.append(cf_proc)
         url_re = re.compile(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com")
+
         def stream_tunnel() -> None:
-            assert tunnel_proc is not None and tunnel_proc.stdout is not None
+            assert cf_proc.stdout is not None
             announced = False
-            for line in tunnel_proc.stdout:
+            for line in cf_proc.stdout:
                 m = url_re.search(line)
                 if m and not announced:
                     announced = True
                     print("\n" + "=" * 72, flush=True)
-                    print(f"ComfyUI Web UI 公网访问地址: {m.group(0)}", flush=True)
-                    print("首次打开可在 Workflow -> Open 中加载已预置的 01 / 02 / 03 工作流 JSON。", flush=True)
+                    print(f"[通道2 · Cloudflared HTTP/2] {m.group(0)}", flush=True)
+                    print("打开后在左侧 Workflow 中加载：01 / 02 / 03 工作流 JSON。", flush=True)
                     print("=" * 72 + "\n", flush=True)
+                elif any(k in line for k in ("ERR", "failed", "error")):
+                    print(f"[cloudflared] {line}", end="", flush=True)
+
         threading.Thread(target=stream_tunnel, daemon=True).start()
-    elif tunnel_mode == "localtunnel":
+
+    if tunnel_mode in ("auto_multi", "pinggy"):
+        if shutil.which("ssh") is not None:
+            pinggy_proc = subprocess.Popen(
+                [
+                    "ssh", "-p", "443",
+                    "-o", "StrictHostKeyChecking=no",
+                    "-o", "UserKnownHostsFile=/dev/null",
+                    "-o", "ServerAliveInterval=30",
+                    "-o", "ConnectTimeout=15",
+                    "-T",
+                    f"-R0:127.0.0.1:{port}",
+                    "free.pinggy.io",
+                ],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                bufsize=1,
+            )
+            tunnel_procs.append(pinggy_proc)
+            pinggy_re = re.compile(r"https://[a-zA-Z0-9-]+\.[a-zA-Z0-9.-]*pinggy\.link")
+
+            def stream_pinggy() -> None:
+                assert pinggy_proc.stdout is not None
+                announced = False
+                for line in pinggy_proc.stdout:
+                    m = pinggy_re.search(line)
+                    if m and not announced:
+                        announced = True
+                        print("\n" + "=" * 72, flush=True)
+                        print(f"[通道3 · Pinggy 公网链接（不走 Cloudflare）] {m.group(0)}", flush=True)
+                        print("=" * 72 + "\n", flush=True)
+                    elif any(k in line.lower() for k in ("error", "failed", "refused", "permission")):
+                        print(f"[pinggy] {line}", end="", flush=True)
+
+            threading.Thread(target=stream_pinggy, daemon=True).start()
+        else:
+            print("[WARN] 未找到 ssh 命令，跳过 Pinggy 通道。", flush=True)
+
+    if tunnel_mode == "localtunnel":
         if shutil.which("npx") is None:
             run_cmd(["apt-get", "install", "-y", "-qq", "nodejs", "npm"], check=False)
-        tunnel_proc = subprocess.Popen(
+        lt_proc = subprocess.Popen(
             ["npx", "--yes", "localtunnel", "--port", str(port)],
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
             bufsize=1,
         )
+        tunnel_procs.append(lt_proc)
+
         def stream_lt() -> None:
-            assert tunnel_proc is not None and tunnel_proc.stdout is not None
-            for line in tunnel_proc.stdout:
+            assert lt_proc.stdout is not None
+            for line in lt_proc.stdout:
                 print(f"[localtunnel] {line}", end="", flush=True)
+
         threading.Thread(target=stream_lt, daemon=True).start()
 
     try:
         comfy_proc.wait()
     except KeyboardInterrupt:
-        print("\n[STOP] Shutting down ComfyUI and tunnel ...", flush=True)
+        print("\n[STOP] Shutting down ComfyUI and tunnels ...", flush=True)
     finally:
-        if tunnel_proc and tunnel_proc.poll() is None:
-            tunnel_proc.terminate()
+        for tp in tunnel_procs:
+            if tp.poll() is None:
+                tp.terminate()
         if comfy_proc.poll() is None:
             comfy_proc.terminate()
 
@@ -458,7 +520,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--no-anime-loras", action="store_true", help="Skip anime style LoRAs")
     p.add_argument("--copy-to-local", action="store_true", help="Copy active cached models from Drive to local NVMe SSD")
     p.add_argument("--workflows-dir", type=Path, default=Path(__file__).resolve().parent / "workflows")
-    p.add_argument("--tunnel", choices=["cloudflared", "localtunnel", "none"], default="cloudflared")
+    p.add_argument("--tunnel", choices=["auto_multi", "cloudflared", "pinggy", "localtunnel", "colab_proxy", "none"], default="auto_multi")
     p.add_argument("--port", type=int, default=8188)
     p.add_argument("--hf-token", type=str, default=os.environ.get("HF_TOKEN", ""))
     p.add_argument("--no-launch", action="store_true", help="Install & download only, do not start server")
