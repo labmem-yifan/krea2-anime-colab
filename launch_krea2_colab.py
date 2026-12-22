@@ -113,7 +113,7 @@ def install_comfyui(comfy_dir: Path, install_krea2edit: bool = True) -> None:
 
 
 def setup_drive_layout(comfy_dir: Path, drive_cache: Path, link_output: bool = True) -> Dict[str, Path]:
-    subdirs = ["diffusion_models", "text_encoders", "vae", "loras"]
+    subdirs = ["diffusion_models", "text_encoders", "vae", "loras", "checkpoints"]
     cache_models = drive_cache / "models"
     paths: Dict[str, Path] = {}
     for sub in subdirs:
@@ -142,6 +142,7 @@ drive_krea2_cache:
     text_encoders: text_encoders/
     vae: vae/
     loras: loras/
+    checkpoints: checkpoints/
 """
     (comfy_dir / "extra_model_paths.yaml").write_text(yaml_text, encoding="utf-8")
     print(f"[CACHE] Configured Drive cache at {cache_models}", flush=True)
@@ -155,9 +156,10 @@ def build_download_manifest(
     download_turbo_lora: bool,
     download_edit: bool,
     download_anime_loras: bool,
-) -> List[Dict[str, str]]:
-    """Return list of downloads: repo_id, repo_file, category, local_name."""
-    items: List[Dict[str, str]] = []
+    download_illustrious: bool = True,
+) -> List[Dict[str, object]]:
+    """Return list of downloads with optional multi-mirror fallback."""
+    items: List[Dict[str, object]] = []
 
     if precision == "bf16":
         raw_file = "krea2_raw_bf16.safetensors"
@@ -248,55 +250,83 @@ def build_download_manifest(
             },
         ])
 
+    if download_illustrious:
+        items.append({
+            "category": "checkpoints",
+            "local_name": "wai_illustrious_sdxl.safetensors",
+            "mirrors": [
+                ("LyliaEngine/waiIllustriousSDXL_v170", "waiIllustriousSDXL_v170.safetensors"),
+                ("SiE69/Illoustrious_Checkpoint_Collection", "waiNSFWIllustrious_v150.safetensors"),
+                ("SiE69/Illoustrious_Checkpoint_Collection", "waiNSFWIllustrious_v140.safetensors"),
+                ("TheReprinter/WAI-NSFW-illustrious-SDXL", "waiNSFWIllustrious_v12.safetensors"),
+            ],
+        })
+
     return items
 
 
-def download_single_hf(item: Dict[str, str], target_dir: Path, hf_token: Optional[str] = None) -> Path:
+def download_single_hf(item: Dict[str, object], target_dir: Path, hf_token: Optional[str] = None) -> Path:
     os.environ["HF_HUB_ENABLE_HF_TRANSFER"] = "1"
-    dest = target_dir / item["local_name"]
+    local_name = str(item["local_name"])
+    category = str(item["category"])
+    dest = target_dir / local_name
     if dest.exists() and dest.stat().st_size > 1_000_000:
         size_gb = dest.stat().st_size / (1024 ** 3)
-        print(f"[SKIP] {item['category']}/{item['local_name']} ({size_gb:.2f} GB cached)", flush=True)
+        print(f"[SKIP] {category}/{local_name} ({size_gb:.2f} GB cached)", flush=True)
         return dest
 
-    url = f"https://huggingface.co/{item['repo_id']}/resolve/main/{item['repo_file']}"
-    print(f"[DOWNLOAD] {item['repo_id']} :: {item['repo_file']} -> {dest}", flush=True)
-    try:
-        from huggingface_hub import hf_hub_download
+    mirrors = item.get("mirrors")
+    if not mirrors:
+        mirrors = [(str(item["repo_id"]), str(item["repo_file"]))]
 
-        downloaded_path = hf_hub_download(
-            repo_id=item["repo_id"],
-            filename=item["repo_file"],
-            token=hf_token or None,
-        )
-        src = Path(downloaded_path).resolve()
-        tmp_dest = dest.with_suffix(dest.suffix + ".part")
-        if tmp_dest.exists():
-            tmp_dest.unlink()
-        shutil.copy2(src, tmp_dest)
-        tmp_dest.replace(dest)
-    except Exception as exc:
-        print(f"[WARN] huggingface_hub failed ({exc}); trying aria2c fallback ...", flush=True)
-        if shutil.which("aria2c") is None:
-            raise
-        aria_cmd = [
-            "aria2c",
-            "-x", "16",
-            "-s", "16",
-            "-k", "4M",
-            "--continue=true",
-            "--auto-file-renaming=false",
-            "-d", str(target_dir),
-            "-o", item["local_name"],
-        ]
-        if hf_token:
-            aria_cmd += ["--header", f"Authorization: Bearer {hf_token}"]
-        aria_cmd.append(url)
-        run_cmd(aria_cmd, check=True)
+    last_exc: Optional[Exception] = None
+    for repo_id, repo_file in mirrors:  # type: ignore[union-attr]
+        url = f"https://huggingface.co/{repo_id}/resolve/main/{repo_file}"
+        print(f"[DOWNLOAD] {repo_id} :: {repo_file} -> {dest}", flush=True)
+        try:
+            from huggingface_hub import hf_hub_download
 
-    size_gb = dest.stat().st_size / (1024 ** 3)
-    print(f"[DONE] {item['category']}/{item['local_name']} ({size_gb:.2f} GB)", flush=True)
-    return dest
+            downloaded_path = hf_hub_download(
+                repo_id=repo_id,
+                filename=repo_file,
+                token=hf_token or None,
+            )
+            src = Path(downloaded_path).resolve()
+            tmp_dest = dest.with_suffix(dest.suffix + ".part")
+            if tmp_dest.exists():
+                tmp_dest.unlink()
+            shutil.copy2(src, tmp_dest)
+            tmp_dest.replace(dest)
+            size_gb = dest.stat().st_size / (1024 ** 3)
+            print(f"[DONE] {category}/{local_name} ({size_gb:.2f} GB)", flush=True)
+            return dest
+        except Exception as exc:
+            last_exc = exc
+            print(f"[WARN] huggingface_hub failed ({exc}); trying aria2c fallback ...", flush=True)
+            if shutil.which("aria2c") is not None:
+                try:
+                    aria_cmd = [
+                        "aria2c",
+                        "-x", "16",
+                        "-s", "16",
+                        "-k", "4M",
+                        "--continue=true",
+                        "--auto-file-renaming=false",
+                        "-d", str(target_dir),
+                        "-o", local_name,
+                    ]
+                    if hf_token:
+                        aria_cmd += ["--header", f"Authorization: Bearer {hf_token}"]
+                    aria_cmd.append(url)
+                    run_cmd(aria_cmd, check=True)
+                    size_gb = dest.stat().st_size / (1024 ** 3)
+                    print(f"[DONE] {category}/{local_name} ({size_gb:.2f} GB)", flush=True)
+                    return dest
+                except Exception as aria_exc:
+                    last_exc = aria_exc
+                    print(f"[WARN] aria2c failed for {repo_id}: {aria_exc}", flush=True)
+
+    raise RuntimeError(f"All mirrors failed for {local_name}: {last_exc}")
 
 
 def copy_to_local_nvme(src: Path, dst: Path) -> None:
@@ -366,6 +396,11 @@ def wait_for_port(port: int, timeout: int = 180) -> bool:
 
 
 def launch_comfyui_and_tunnel(comfy_dir: Path, port: int = 8188, tunnel_mode: str = "auto_multi") -> None:
+    # Clean up stale ComfyUI / tunnel processes before starting so reruns never clash on port 8188
+    for pattern in ("ComfyUI/main.py", "cloudflared tunnel", "free.pinggy.io"):
+        subprocess.run(["pkill", "-f", pattern], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    time.sleep(1)
+
     comfy_cmd = [
         sys.executable,
         "main.py",
@@ -396,47 +431,17 @@ def launch_comfyui_and_tunnel(comfy_dir: Path, port: int = 8188, tunnel_mode: st
         comfy_proc.terminate()
         sys.exit(1)
 
+    print("\n" + "=" * 72, flush=True)
+    print("ComfyUI 已就绪！推荐按 通道1 -> 通道2 -> 通道3 顺序点开（哪个快用哪个）：", flush=True)
+    print("  • 01 / 01b : 电影级光影壁纸（Krea 2 RAW）", flush=True)
+    print("  • 02 / 02b : 真人舞台照转暗黑二次元（Krea2Edit V2）", flush=True)
+    print("  • 03       : 真人照转赛博朋克霓虹大片（二次元 / Ctrl+B 写实）", flush=True)
+    print("  • 04       : 双底座混血主力（Krea 2 电影实景 -> Illustrious 纯血 Pixiv）", flush=True)
+    print("  • 04b      : 反向混血（Illustrious 纯血 Pixiv -> Krea 2 电影打光）", flush=True)
+    print("  • 05       : 极简防呆风格参考（Krea 2 Turbo 原配 8 步，偷参考图画风）", flush=True)
+    print("=" * 72 + "\n", flush=True)
+
     tunnel_procs: List[subprocess.Popen] = []
-
-    if tunnel_mode in ("auto_multi", "colab_proxy"):
-        try:
-            from google.colab import output as colab_output  # type: ignore
-
-            proxy_url = colab_output.eval_js(f"google.colab.kernel.proxyPort({port})")
-            print("\n" + "=" * 72, flush=True)
-            print(f"[通道1 · Colab 原生直连] {proxy_url}", flush=True)
-            colab_output.serve_kernel_port_as_window(port, anchor_text="点击打开 ComfyUI（通道1 · Colab 原生直连）")
-            print("=" * 72 + "\n", flush=True)
-        except Exception as exc:
-            print(f"[WARN] Colab 原生直连不可用（非 Colab 环境或被拦截）: {exc}", flush=True)
-
-    if tunnel_mode in ("auto_multi", "cloudflared"):
-        cf_bin = install_cloudflared()
-        cf_proc = subprocess.Popen(
-            [cf_bin, "tunnel", "--protocol", "http2", "--url", f"http://127.0.0.1:{port}"],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            bufsize=1,
-        )
-        tunnel_procs.append(cf_proc)
-        url_re = re.compile(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com")
-
-        def stream_tunnel() -> None:
-            assert cf_proc.stdout is not None
-            announced = False
-            for line in cf_proc.stdout:
-                m = url_re.search(line)
-                if m and not announced:
-                    announced = True
-                    print("\n" + "=" * 72, flush=True)
-                    print(f"[通道2 · Cloudflared HTTP/2] {m.group(0)}", flush=True)
-                    print("打开后在左侧 Workflow 中加载：01 / 02 / 03 工作流 JSON。", flush=True)
-                    print("=" * 72 + "\n", flush=True)
-                elif any(k in line for k in ("ERR", "failed", "error")):
-                    print(f"[cloudflared] {line}", end="", flush=True)
-
-        threading.Thread(target=stream_tunnel, daemon=True).start()
 
     if tunnel_mode in ("auto_multi", "pinggy"):
         if shutil.which("ssh") is not None:
@@ -468,7 +473,7 @@ def launch_comfyui_and_tunnel(comfy_dir: Path, port: int = 8188, tunnel_mode: st
                     if m and not announced:
                         announced = True
                         print("\n" + "=" * 72, flush=True)
-                        print(f"[通道3 · Pinggy 公网链接（不走 Cloudflare）] {m.group(0)}", flush=True)
+                        print(f"[通道1 · Pinggy 推荐（不走 Cloudflare）] {m.group(0)}", flush=True)
                         print("=" * 72 + "\n", flush=True)
                     elif any(k in line.lower() for k in ("error", "failed", "refused", "permission")):
                         print(f"[pinggy] {line}", end="", flush=True)
@@ -476,6 +481,45 @@ def launch_comfyui_and_tunnel(comfy_dir: Path, port: int = 8188, tunnel_mode: st
             threading.Thread(target=stream_pinggy, daemon=True).start()
         else:
             print("[WARN] 未找到 ssh 命令，跳过 Pinggy 通道。", flush=True)
+
+    if tunnel_mode in ("auto_multi", "colab_proxy"):
+        try:
+            from google.colab import output as colab_output  # type: ignore
+
+            proxy_url = colab_output.eval_js(f"google.colab.kernel.proxyPort({port})")
+            print("\n" + "=" * 72, flush=True)
+            print(f"[通道2 · Colab 原生直连（不走第三方）] {proxy_url}", flush=True)
+            colab_output.serve_kernel_port_as_window(port, anchor_text="点击打开 ComfyUI（通道2 · Colab 原生直连）")
+            print("=" * 72 + "\n", flush=True)
+        except Exception as exc:
+            print(f"[WARN] Colab 原生直连不可用（非 Colab 环境或被拦截）: {exc}", flush=True)
+
+    if tunnel_mode in ("auto_multi", "cloudflared"):
+        cf_bin = install_cloudflared()
+        cf_proc = subprocess.Popen(
+            [cf_bin, "tunnel", "--protocol", "http2", "--url", f"http://127.0.0.1:{port}"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
+        )
+        tunnel_procs.append(cf_proc)
+        url_re = re.compile(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com")
+
+        def stream_tunnel() -> None:
+            assert cf_proc.stdout is not None
+            announced = False
+            for line in cf_proc.stdout:
+                m = url_re.search(line)
+                if m and not announced:
+                    announced = True
+                    print("\n" + "=" * 72, flush=True)
+                    print(f"[通道3 · Cloudflared HTTP/2 备用] {m.group(0)}", flush=True)
+                    print("=" * 72 + "\n", flush=True)
+                elif any(k in line for k in ("ERR", "failed", "error")):
+                    print(f"[cloudflared] {line}", end="", flush=True)
+
+        threading.Thread(target=stream_tunnel, daemon=True).start()
 
     if tunnel_mode == "localtunnel":
         if shutil.which("npx") is None:
@@ -514,10 +558,12 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--drive-cache", type=Path, default=Path("/content/drive/MyDrive/ComfyUI_Krea2_Cache"))
     p.add_argument("--precision", choices=["auto", "fp8_scaled", "bf16", "int8_convrot"], default="auto")
     p.add_argument("--no-raw", action="store_true", help="Skip downloading Krea 2 RAW base model")
-    p.add_argument("--download-turbo", action="store_true", help="Also download standalone Krea 2 Turbo UNET (~13.1GB FP8)")
+    p.add_argument("--download-turbo", action="store_true", help="Deprecated no-op (Krea 2 Turbo is now downloaded by default)")
+    p.add_argument("--no-turbo", action="store_true", help="Skip downloading standalone Krea 2 Turbo UNET (~13.1GB FP8)")
     p.add_argument("--no-turbo-lora", action="store_true", help="Skip krea2_turbo_lora_rank_64_bf16.safetensors")
     p.add_argument("--no-edit", action="store_true", help="Skip comfyui-krea2edit custom node & V2 Edit LoRAs")
     p.add_argument("--no-anime-loras", action="store_true", help="Skip anime style LoRAs")
+    p.add_argument("--no-illustrious", action="store_true", help="Skip WAI-Illustrious SDXL Pixiv checkpoint (~6.5GB)")
     p.add_argument("--copy-to-local", action="store_true", help="Copy active cached models from Drive to local NVMe SSD")
     p.add_argument("--workflows-dir", type=Path, default=Path(__file__).resolve().parent / "workflows")
     p.add_argument("--tunnel", choices=["auto_multi", "cloudflared", "pinggy", "localtunnel", "colab_proxy", "none"], default="auto_multi")
@@ -541,16 +587,19 @@ def main() -> None:
     manifest = build_download_manifest(
         precision=precision,
         download_raw=not args.no_raw,
-        download_turbo=args.download_turbo,
+        download_turbo=not args.no_turbo,
         download_turbo_lora=not args.no_turbo_lora,
         download_edit=not args.no_edit,
         download_anime_loras=not args.no_anime_loras,
+        download_illustrious=not args.no_illustrious,
     )
 
     for item in manifest:
-        cached_path = download_single_hf(item, cache_paths[item["category"]], hf_token=args.hf_token or None)
+        cat = str(item["category"])
+        lname = str(item["local_name"])
+        cached_path = download_single_hf(item, cache_paths[cat], hf_token=args.hf_token or None)
         if args.copy_to_local:
-            local_dst = args.comfy_dir / "models" / item["category"] / item["local_name"]
+            local_dst = args.comfy_dir / "models" / cat / lname
             copy_to_local_nvme(cached_path, local_dst)
 
     install_workflows(args.comfy_dir, custom_workflows_dir=args.workflows_dir)

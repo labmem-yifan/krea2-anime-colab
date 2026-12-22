@@ -14,6 +14,11 @@
    - `02b_i2i_stage_photo_native_fallback.json`（零自定义节点备选）：纯原生 `VAEEncode` + `KSampler` 图生图方案。
 3. **图生图 · 赛博朋克霓虹大片**
    - `03_i2i_photo_to_cyberpunk_krea2edit.json`：基于 `comfyui-krea2edit` V2，默认赛博二次元高锋芒（`neon-midnight` `0.45`，冷白通透肤色 + 青/品红双色霓虹逆光）；屏蔽画风 LoRA（`Ctrl+B`）即可切换电影写实赛博大片。
+4. **双底座混血 · 纯血 Pixiv × 电影实景（推荐王炸）**
+   - `04_t2i_krea2_x_illustrious_pixiv_2stage.json`（主力）：`Krea 2 RAW` 生成真实电影光影与空间透视（电车玻璃反光、过曝逆光）→ `WAI-Illustrious SDXL` 二阶段洗成 100% 纯血 Pixiv 顶流二次元，彻底告别宫崎骏味。
+   - `04b_t2i_illustrious_to_krea2_relight.json`（反向王炸）：先用 `WAI-Illustrious` 锁死原著角色神态与纯血 Pixiv 脸 → `Krea 2 RAW` 低降噪（`denoise=0.34`）打上真实电影光学逆光与材质反射。
+5. **极简防呆 · Krea 2 Turbo 风格参考**
+   - `05_t2i_krea2_turbo_style_ref_clean.json`：零子图平铺工作流，锁死原配 `krea2_turbo_fp8_scaled.safetensors` + `8 steps / CFG 1.0`，杜绝 RAW/Turbo 错配雪花噪点。
 
 ## 仓库文件结构
 
@@ -26,13 +31,18 @@
 | `workflows/02_i2i_stage_photo_to_dark_anime_krea2edit.json` | 目标二主力：Krea2Edit V2 真人舞台照转暗黑二次元工作流 |
 | `workflows/02b_i2i_stage_photo_native_fallback.json` | 目标二备选：纯原生 ComfyUI 图生图工作流 |
 | `workflows/03_i2i_photo_to_cyberpunk_krea2edit.json` | 目标三：Krea2Edit V2 赛博朋克霓虹大片工作流（支持二次元/写实双模式） |
+| `workflows/04_t2i_krea2_x_illustrious_pixiv_2stage.json` | 双底座混血主力：Krea 2 电影实景光影 → WAI-Illustrious 纯血 Pixiv 精修 |
+| `workflows/04b_t2i_illustrious_to_krea2_relight.json` | 反向混血版：WAI-Illustrious 纯血 Pixiv → Krea 2 低降噪电影逆光重打光 |
+| `workflows/05_t2i_krea2_turbo_style_ref_clean.json` | 极简防呆风格参考：平铺无子图，锁死 Turbo + 8 步 / CFG 1.0 |
 
 ## Colab 快速上手（4 步）
 
 1. 点击顶部 **Open In Colab** 徽章直接打开笔记本。
 2. 菜单栏选择 **代码执行程序 → 更改运行时类型 → L4 GPU**（最省 Compute Units）。
 3. 从上到下依次运行第 `0` ~ `5` 格（第 0 格授权 Google Drive；首次第 3 格会把模型缓存到 `MyDrive/ComfyUI_Krea2_Cache/`，后续启动自动跳过下载）。
-4. 点开第 5 格输出的 `https://*.trycloudflare.com` 公网链接，在左侧 **Workflows** 中打开 `01` 或 `02` 工作流即可出图。成图自动同步到 `MyDrive/ComfyUI_Krea2_Cache/output/`。
+4. 点开第 5 格输出的三通道链接（优先 **通道1 Pinggy** 或 **通道2 Colab 原生直连**，备用 **通道3 Cloudflared HTTP/2**），在左侧 **Workflows** 中打开 `01` ~ `05` 任意工作流即可出图。成图自动同步到 `MyDrive/ComfyUI_Krea2_Cache/output/`。
+
+> **防断连提示**：首次从 GitHub 打开请先点 **「复制到云端硬盘」** 并在 L4 运行时设置中开启「后台执行」；代理请手动固定在美国/日本/新加坡节点（避开香港节点或自动测速）。
 
 ## 显卡与精度建议
 
