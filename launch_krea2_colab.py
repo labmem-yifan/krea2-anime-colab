@@ -93,7 +93,7 @@ def clone_or_update(repo_url: str, dest: Path, branch: Optional[str] = None) -> 
         run_cmd(cmd, check=True)
 
 
-def install_comfyui(comfy_dir: Path, install_krea2edit: bool = True) -> None:
+def install_comfyui(comfy_dir: Path, install_krea2edit: bool = True, install_white_chalk: bool = True) -> None:
     clone_or_update("https://github.com/Comfy-Org/ComfyUI.git", comfy_dir)
     run_cmd([sys.executable, "-m", "pip", "install", "-q", "-r", str(comfy_dir / "requirements.txt")])
 
@@ -110,6 +110,16 @@ def install_comfyui(comfy_dir: Path, install_krea2edit: bool = True) -> None:
         edit_req = edit_dir / "requirements.txt"
         if edit_req.exists():
             run_cmd([sys.executable, "-m", "pip", "install", "-q", "-r", str(edit_req)], check=False)
+
+    if install_white_chalk:
+        wc_dir = custom_nodes / "Comfyui-K2-Editorial"
+        try:
+            clone_or_update("https://github.com/lingdongbudong/Comfyui-K2-Editorial.git", wc_dir)
+            wc_req = wc_dir / "requirements.txt"
+            if wc_req.exists():
+                run_cmd([sys.executable, "-m", "pip", "install", "-q", "-r", str(wc_req)], check=False)
+        except Exception as exc:
+            print(f"[WARN] Could not install Comfyui-K2-Editorial (skipping): {exc}", flush=True)
 
 
 def setup_drive_layout(comfy_dir: Path, drive_cache: Path, link_output: bool = True) -> Dict[str, Path]:
@@ -157,6 +167,7 @@ def build_download_manifest(
     download_edit: bool,
     download_anime_loras: bool,
     download_illustrious: bool = True,
+    download_moss: bool = True,
 ) -> List[Dict[str, object]]:
     """Return list of downloads with optional multi-mirror fallback."""
     items: List[Dict[str, object]] = []
@@ -248,6 +259,12 @@ def build_download_manifest(
                 "category": "loras",
                 "local_name": "krea2_style_reference.safetensors",
             },
+            {
+                "repo_id": "Comfy-Org/Krea-2",
+                "repo_file": "loras/krea2_darkbrush.safetensors",
+                "category": "loras",
+                "local_name": "krea2_darkbrush.safetensors",
+            },
         ])
 
     if download_illustrious:
@@ -261,6 +278,29 @@ def build_download_manifest(
                 ("TheReprinter/WAI-NSFW-illustrious-SDXL", "waiNSFWIllustrious_v12.safetensors"),
             ],
         })
+
+    if download_moss:
+        moss_unet = "moss_image_sft_bf16.safetensors" if precision == "bf16" else "moss_image_sft_int8_convrot.safetensors"
+        items.extend([
+            {
+                "repo_id": "Comfy-Org/MOSS-Image",
+                "repo_file": f"diffusion_models/{moss_unet}",
+                "category": "diffusion_models",
+                "local_name": moss_unet,
+            },
+            {
+                "repo_id": "Comfy-Org/MOSS-Image",
+                "repo_file": "text_encoders/qwen3.5_9b_int8_convrot.safetensors",
+                "category": "text_encoders",
+                "local_name": "qwen3.5_9b_int8_convrot.safetensors",
+            },
+            {
+                "repo_id": "Comfy-Org/MOSS-Image",
+                "repo_file": "vae/flux2-vae_small.safetensors",
+                "category": "vae",
+                "local_name": "flux2-vae_small.safetensors",
+            },
+        ])
 
     return items
 
@@ -439,6 +479,7 @@ def launch_comfyui_and_tunnel(comfy_dir: Path, port: int = 8188, tunnel_mode: st
     print("  • 04       : 双底座混血主力（Krea 2 电影实景 -> Illustrious 纯血 Pixiv）", flush=True)
     print("  • 04b      : 反向混血（Illustrious 纯血 Pixiv -> Krea 2 电影打光）", flush=True)
     print("  • 05       : 极简防呆风格参考（Krea 2 Turbo 原配 8 步，偷参考图画风）", flush=True)
+    print("  • 06       : MOSS 一采三层景深 -> Krea 2 Turbo 二采电影光影", flush=True)
     print("=" * 72 + "\n", flush=True)
 
     tunnel_procs: List[subprocess.Popen] = []
@@ -564,6 +605,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--no-edit", action="store_true", help="Skip comfyui-krea2edit custom node & V2 Edit LoRAs")
     p.add_argument("--no-anime-loras", action="store_true", help="Skip anime style LoRAs")
     p.add_argument("--no-illustrious", action="store_true", help="Skip WAI-Illustrious SDXL Pixiv checkpoint (~6.5GB)")
+    p.add_argument("--no-moss", action="store_true", help="Skip MOSS-Image 5B models for workflow 06")
+    p.add_argument("--no-white-chalk", action="store_true", help="Skip lingdongbudong/Comfyui-K2-Editorial node")
     p.add_argument("--copy-to-local", action="store_true", help="Copy active cached models from Drive to local NVMe SSD")
     p.add_argument("--workflows-dir", type=Path, default=Path(__file__).resolve().parent / "workflows")
     p.add_argument("--tunnel", choices=["auto_multi", "cloudflared", "pinggy", "localtunnel", "colab_proxy", "none"], default="auto_multi")
@@ -581,7 +624,11 @@ def main() -> None:
 
     ensure_apt_tools()
     ensure_python_packages()
-    install_comfyui(args.comfy_dir, install_krea2edit=not args.no_edit)
+    install_comfyui(
+        args.comfy_dir,
+        install_krea2edit=not args.no_edit,
+        install_white_chalk=not args.no_white_chalk,
+    )
     cache_paths = setup_drive_layout(args.comfy_dir, args.drive_cache, link_output=True)
 
     manifest = build_download_manifest(
@@ -592,6 +639,7 @@ def main() -> None:
         download_edit=not args.no_edit,
         download_anime_loras=not args.no_anime_loras,
         download_illustrious=not args.no_illustrious,
+        download_moss=not args.no_moss,
     )
 
     for item in manifest:
