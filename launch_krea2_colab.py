@@ -123,7 +123,7 @@ def install_comfyui(comfy_dir: Path, install_krea2edit: bool = True, install_whi
 
 
 def setup_drive_layout(comfy_dir: Path, drive_cache: Path, link_output: bool = True) -> Dict[str, Path]:
-    subdirs = ["diffusion_models", "text_encoders", "vae", "loras", "checkpoints"]
+    subdirs = ["diffusion_models", "text_encoders", "vae", "loras", "checkpoints", "upscale_models"]
     cache_models = drive_cache / "models"
     paths: Dict[str, Path] = {}
     for sub in subdirs:
@@ -153,6 +153,7 @@ drive_krea2_cache:
     vae: vae/
     loras: loras/
     checkpoints: checkpoints/
+    upscale_models: upscale_models/
 """
     (comfy_dir / "extra_model_paths.yaml").write_text(yaml_text, encoding="utf-8")
     print(f"[CACHE] Configured Drive cache at {cache_models}", flush=True)
@@ -301,6 +302,16 @@ def build_download_manifest(
                 "local_name": "flux2-vae_small.safetensors",
             },
         ])
+
+    # Always include lightweight 4x-UltraSharp upscaler (~67MB) for workflow 07
+    items.append({
+        "category": "upscale_models",
+        "local_name": "4x-UltraSharp.pth",
+        "mirrors": [
+            ("lokCX/4x-Ultrasharp", "4x-UltraSharp.pth"),
+            ("Kim2091/UltraSharp", "4x-UltraSharp.pth"),
+        ],
+    })
 
     return items
 
@@ -480,6 +491,7 @@ def launch_comfyui_and_tunnel(comfy_dir: Path, port: int = 8188, tunnel_mode: st
     print("  • 04b      : 反向混血（Illustrious 纯血 Pixiv -> Krea 2 电影打光）", flush=True)
     print("  • 05       : 极简防呆风格参考（Krea 2 Turbo 原配 8 步，偷参考图画风）", flush=True)
     print("  • 06       : MOSS 一采三层景深 -> Krea 2 Turbo 二采电影光影", flush=True)
+    print("  • 07       : 一键 4K 高清重修放大（Krea 2 Turbo 低降噪 + 4x-UltraSharp）", flush=True)
     print("=" * 72 + "\n", flush=True)
 
     tunnel_procs: List[subprocess.Popen] = []

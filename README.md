@@ -21,6 +21,8 @@
    - `05_t2i_krea2_turbo_style_ref_clean.json`：零子图平铺工作流，锁死原配 `krea2_turbo_fp8_scaled.safetensors` + `8 steps / CFG 1.0`，杜绝 RAW/Turbo 错配雪花噪点。
 6. **三层景深 · MOSS-Image → Krea 2 混血**
    - `06_t2i_moss_to_krea2_2stage.json`：`MOSS-Image SFT (5B)` 原生中文「前景/中景/背景」三层景深构图 → `Krea 2 Turbo` + `krea2_darkbrush (0.25)` 8 步电影光影重修；并自动安装 `Comfyui-K2-Editorial`（白垩光提示词装配节点）。
+7. **一键 4K 高清重修放大**
+   - `07_upscale_4k_krea2_refine.json`：纯原生节点，`Krea 2 Turbo` 低降噪（`denoise=0.22`）细节重修 + `4x-UltraSharp` 超分直出真 4K（`3840×2160`）无损 PNG 壁纸。
 
 ## 仓库文件结构
 
@@ -37,13 +39,14 @@
 | `workflows/04b_t2i_illustrious_to_krea2_relight.json` | 反向混血版：WAI-Illustrious 纯血 Pixiv → Krea 2 低降噪电影逆光重打光 |
 | `workflows/05_t2i_krea2_turbo_style_ref_clean.json` | 极简防呆风格参考：平铺无子图，锁死 Turbo + 8 步 / CFG 1.0 |
 | `workflows/06_t2i_moss_to_krea2_2stage.json` | MOSS-Image 5B 一采中文三层景深 → Krea 2 Turbo 二采电影光影 |
+| `workflows/07_upscale_4k_krea2_refine.json` | 一键 4K 高清重修放大（Krea 2 Turbo 低降噪 + 4x-UltraSharp） |
 
 ## Colab 快速上手（4 步）
 
 1. 点击顶部 **Open In Colab** 徽章直接打开笔记本。
 2. 菜单栏选择 **代码执行程序 → 更改运行时类型 → L4 GPU**（最省 Compute Units）。
 3. 从上到下依次运行第 `0` ~ `5` 格（第 0 格授权 Google Drive；首次第 3 格会把模型缓存到 `MyDrive/ComfyUI_Krea2_Cache/`，后续启动自动跳过下载）。
-4. 点开第 5 格输出的三通道链接（优先 **通道1 Pinggy** 或 **通道2 Colab 原生直连**，备用 **通道3 Cloudflared HTTP/2**），在左侧 **Workflows** 中打开 `01` ~ `06` 任意工作流即可出图。成图自动同步到 `MyDrive/ComfyUI_Krea2_Cache/output/`。
+4. 点开第 5 格输出的三通道链接（优先 **通道1 Pinggy** 或 **通道2 Colab 原生直连**，备用 **通道3 Cloudflared HTTP/2**），在左侧 **Workflows** 中打开 `01` ~ `07` 任意工作流即可出图。成图自动同步到 `MyDrive/ComfyUI_Krea2_Cache/output/`。
 
 > **防断连提示**：首次从 GitHub 打开请先点 **「复制到云端硬盘」** 并在 L4 运行时设置中开启「后台执行」；代理请手动固定在美国/日本/新加坡节点（避开香港节点或自动测速）。
 
